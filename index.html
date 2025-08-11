@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Superman: Metropolis Rescue</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #000;
+            font-family: 'Inter', sans-serif;
+            color: white;
+            touch-action: none; /* Prevents pull-to-refresh and other gestures */
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #ui-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #hud {
+            width: 100%;
+            padding: 20px;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+        }
+        
+        #hud.visible {
+            opacity: 1;
+        }
+
+        #hud-left {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            align-items: flex-start;
+        }
+        
+        #score-display {
+            text-align: center;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px 20px;
+            border-radius: 15px;
+            border: 2px solid #f0b429;
+            box-shadow: 0 0 15px #f0b429;
+        }
+
+        #score, #multiplier {
+            font-family: 'Bebas Neue', cursive;
+            font-size: 2.5em;
+            color: #fff;
+            text-shadow: 2px 2px 4px #000;
+            margin: 0;
+        }
+        #multiplier {
+            font-size: 1.5em;
+            color: #f0b429;
+        }
+        
+        #high-score {
+            font-family: 'Inter', sans-serif;
+            font-size: 1em;
+            color: #ccc;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+
+        #hope-meter-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 50px;
+            border: 2px solid #2978f0;
+            box-shadow: 0 0 15px #2978f0;
+        }
+
+        #hope-meter-icon {
+            width: 60px;
+            height: 60px;
+            background-color: #e53935;
+            border: 3px solid #f0b429;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-family: 'Bebas Neue', cursive;
+            font-size: 3em;
+            color: #f0b429;
+            text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+        
+        #hope-meter-bar-container {
+            width: 150px;
+            height: 20px;
+            background-color: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #555;
+        }
+
+        #hope-meter-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #2978f0, #87ceeb);
+            transition: width 0.2s ease-out;
+        }
+        
+        #hope-meter-container.ready {
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { box-shadow: 0 0 15px #2978f0; }
+            50% { box-shadow: 0 0 30px #87ceeb; }
+            100% { box-shadow: 0 0 15px #2978f0; }
+        }
+        
+        #position-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 20px);
+            grid-template-rows: repeat(3, 20px);
+            gap: 3px;
+            background-color: rgba(0,0,0,0.5);
+            border: 2px solid #fff;
+            border-radius: 5px;
+            padding: 5px;
+        }
+
+        .grid-cell {
+            width: 20px;
+            height: 20px;
+            background-color: #333;
+            border-radius: 3px;
+            border: 1px solid #555;
+            transition: background-color 0.1s ease;
+        }
+
+        .grid-cell.active-cell {
+            background-color: #f0b429;
+            box-shadow: 0 0 10px #f0b429;
+        }
+
+        #message-container, #warning-container {
+            position: absolute;
+            top: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            text-align: center;
+            pointer-events: none;
+        }
+        
+        #warning-container {
+            top: 50%;
+        }
+
+        .combo-text, .warning-text {
+            font-family: 'Bebas Neue', cursive;
+            font-size: 4em;
+            color: #f0b429;
+            text-shadow: 3px 3px 0 #e53935, 5px 5px 10px rgba(0,0,0,0.7);
+            animation: combo-anim 1s forwards;
+            opacity: 0;
+        }
+        
+        .warning-text {
+            font-size: 5em;
+            color: #e53935;
+            text-shadow: 3px 3px 0 #fff, 5px 5px 10px rgba(0,0,0,0.7);
+            animation: warning-anim 2s forwards;
+        }
+
+        @keyframes combo-anim {
+            0% { transform: scale(0.5); opacity: 0; }
+            50% { transform: scale(1.2); opacity: 1; }
+            100% { transform: scale(1); opacity: 0; }
+        }
+        
+        @keyframes warning-anim {
+            0% { transform: scale(0.8); opacity: 0; }
+            20% { transform: scale(1.1); opacity: 1; }
+            80% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(0.8); opacity: 0; }
+        }
+        
+        #menu, #game-over-screen, #pause-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 20, 50, 0.8);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            pointer-events: all;
+            backdrop-filter: blur(10px);
+        }
+        
+        #pause-screen {
+            display: none; /* Hidden by default */
+        }
+
+        .title {
+            font-family: 'Bebas Neue', cursive;
+            font-size: clamp(3em, 10vw, 7em);
+            color: #e53935;
+            text-shadow: 3px 3px 0 #f0b429, 5px 5px 10px rgba(0,0,0,0.5);
+            margin: 0;
+        }
+        
+        .subtitle {
+            font-size: clamp(1.2em, 4vw, 2em);
+            color: #fff;
+            margin-bottom: 40px;
+        }
+
+        .button {
+            font-family: 'Bebas Neue', cursive;
+            font-size: 2.5em;
+            padding: 15px 40px;
+            background-color: #f0b429;
+            color: #e53935;
+            border: none;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            box-shadow: 0 5px 0 #c88a0a;
+            text-shadow: 1px 1px 1px #000;
+        }
+
+        .button:hover {
+            background-color: #ffc94a;
+            transform: translateY(-2px);
+            box-shadow: 0 7px 0 #c88a0a;
+        }
+        
+        .button:active {
+            transform: translateY(5px);
+            box-shadow: 0 0 0 #c88a0a;
+        }
+        
+        .instructions {
+            margin-top: 30px;
+            font-size: 1.2em;
+            max-width: 80%;
+        }
+        
+        #final-score-container {
+            margin-bottom: 30px;
+        }
+
+        #final-score-label {
+            font-size: 2em;
+        }
+        
+        #final-score {
+            font-family: 'Bebas Neue', cursive;
+            font-size: 6em;
+            color: #f0b429;
+        }
+        
+        #power-ready-message {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(240, 180, 41, 0.8);
+            color: #e53935;
+            padding: 10px 20px;
+            border-radius: 20px;
+            font-family: 'Bebas Neue', cursive;
+            font-size: 1.8em;
+            text-shadow: 1px 1px 2px black;
+            animation: pulse-reminder 2s infinite;
+            display: none;
+        }
+
+        @keyframes pulse-reminder {
+            0% { transform: translateX(-50%) scale(1); }
+            50% { transform: translateX(-50%) scale(1.05); }
+            100% { transform: translateX(-50%) scale(1); }
+        }
+
+        #pause-button {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            width: 50px;
+            height: 50px;
+            background-color: rgba(255,255,255,0.8);
+            border: none;
+            border-radius: 50%;
+            cursor: pointer;
+            pointer-events: all;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 24px;
+            color: #333;
+        }
+        
+    </style>
+</head>
+<body>
+    <div id="ui-container">
+        <div id="hud">
+            <div id="hud-left">
+                <div id="hope-meter-container">
+                    <div id="hope-meter-icon">S</div>
+                    <div id="hope-meter-bar-container">
+                        <div id="hope-meter-bar"></div>
+                    </div>
+                </div>
+                <div id="position-grid">
+                    <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+                    <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+                    <div class="grid-cell"></div><div class="grid-cell"></div><div class="grid-cell"></div>
+                </div>
+            </div>
+            <div id="score-display">
+                <p id="score">0</p>
+                <p id="multiplier">x1</p>
+                <p id="high-score">HI: 0</p>
+            </div>
+        </div>
+        <div id="message-container"></div>
+        <div id="warning-container"></div>
+        <div id="power-ready-message">Press SPACE for Super Speed!</div>
+    </div>
+    
+    <button id="pause-button" style="display: none;">❚❚</button>
+    
+    <div id="menu">
+        <h1 class="title">Superman</h1>
+        <h2 class="subtitle">Metropolis Rescue</h2>
+        <button id="start-button" class="button">FLY!</button>
+        <p class="instructions">
+            <b>Desktop:</b> Use Arrow Keys to move. Up Arrow to restart.<br>
+            <b>Mobile:</b> Swipe to move.<br>
+            Double Tap / Spacebar to use Super Speed when Hope Meter is full.
+        </p>
+    </div>
+
+    <div id="game-over-screen" style="display: none;">
+        <h1 class="title">Mission Failed</h1>
+        <div id="death-reason" class="subtitle" style="margin-bottom: 20px;"></div>
+        <div id="final-score-container">
+            <div id="final-score-label">Final Score</div>
+            <div id="final-score">123,456</div>
+        </div>
+        <button id="retry-button" class="button">RETRY</button>
+    </div>
+
+    <div id="pause-screen">
+        <h1 class="title">Paused</h1>
+        <button id="resume-button" class="button">RESUME</button>
+    </div>
+
+    <script>
+        // --- Basic Setup ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+        
+        // --- Game State & Constants ---
+        let gameState = 'menu'; // 'menu', 'playing', 'paused', 'gameover'
+        let player, score, multiplier, hope, gameSpeed, time;
+        let highScore = 0;
+        let dangerLevel = 0;
+        const LANES = [-4, 0, 4];
+        const LEVELS = [1.5, 5, 8.5];
+        let currentLane = 1;
+        let currentLevel = 1;
+        let targetLane = 1;
+        let targetLevel = 1;
+        
+        const OBSTACLE_TYPES = {
+            DEBRIS: 'debris',
+            DRONE: 'drone',
+            KRYPTONITE: 'kryptonite'
+        };
+        const POWERUP_TYPES = {
+            MULTIPLIER: 'multiplier'
+        };
+        const activeObstacles = [];
+        const activeCivilians = [];
+        const activeScenery = [];
+        const activePowerUps = [];
+        let comboCounter = 0;
+        let comboTimeout;
+
+        // --- UI Elements ---
+        const scoreEl = document.getElementById('score');
+        const multiplierEl = document.getElementById('multiplier');
+        const highScoreEl = document.getElementById('high-score');
+        const hopeBarEl = document.getElementById('hope-meter-bar');
+        const hopeContainerEl = document.getElementById('hope-meter-container');
+        const messageContainerEl = document.getElementById('message-container');
+        const warningContainerEl = document.getElementById('warning-container');
+        const menuEl = document.getElementById('menu');
+        const gameOverScreenEl = document.getElementById('game-over-screen');
+        const startButton = document.getElementById('start-button');
+        const retryButton = document.getElementById('retry-button');
+        const finalScoreEl = document.getElementById('final-score');
+        const hudEl = document.getElementById('hud');
+        const gridCells = document.querySelectorAll('.grid-cell');
+        const powerReadyMessageEl = document.getElementById('power-ready-message');
+        const pauseButton = document.getElementById('pause-button');
+        const pauseScreen = document.getElementById('pause-screen');
+        const resumeButton = document.getElementById('resume-button');
+        const deathReasonEl = document.getElementById('death-reason');
+
+        // --- Audio Setup (Tone.js) ---
+        let synth, sounds;
+        
+        // --- Game Initialization ---
+        function init() {
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(5, 10, 7);
+            dirLight.castShadow = true;
+            dirLight.shadow.camera.top = 15;
+            dirLight.shadow.camera.bottom = -15;
+            dirLight.shadow.camera.left = -15;
+            dirLight.shadow.camera.right = 15;
+            scene.add(dirLight);
+
+            // Fog
+            scene.fog = new THREE.Fog(0x001432, 50, 200);
+            scene.background = new THREE.Color(0x001432);
+
+            // Player (Superman) - Composite Shape
+            player = new THREE.Group();
+            
+            // Torso (Blue)
+            const torsoGeo = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
+            const torsoMat = new THREE.MeshPhongMaterial({ color: 0x2978f0 });
+            const torso = new THREE.Mesh(torsoGeo, torsoMat);
+            torso.position.y = 0;
+            player.add(torso);
+
+            // Shorts (Red)
+            const shortsGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.5, 8);
+            const shortsMat = new THREE.MeshPhongMaterial({ color: 0xe53935 });
+            const shorts = new THREE.Mesh(shortsGeo, shortsMat);
+            shorts.position.y = -0.75;
+            player.add(shorts);
+
+            // Head (Skin color)
+            const headGeo = new THREE.SphereGeometry(0.4, 16, 16);
+            const headMat = new THREE.MeshPhongMaterial({ color: 0xffdcb1 });
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 0.8;
+            player.add(head);
+            
+            // Cape (Yellow)
+            const capeGeo = new THREE.PlaneGeometry(1.5, 2);
+            const capeMat = new THREE.MeshPhongMaterial({ color: 0xf0b429, side: THREE.DoubleSide });
+            const cape = new THREE.Mesh(capeGeo, capeMat);
+            cape.position.z = -0.5;
+            cape.position.y = -0.2;
+            cape.rotation.x = Math.PI / 12;
+            player.add(cape);
+
+            player.castShadow = true;
+            player.children.forEach(child => child.castShadow = true);
+
+            scene.add(player);
+            
+            // Initial Scenery
+            for(let i = 0; i < 20; i++) {
+                spawnScenery(true);
+            }
+        }
+        
+        function resetGame() {
+            score = 0;
+            multiplier = 1;
+            hope = 0;
+            gameSpeed = 1;
+            time = 0;
+            dangerLevel = 0;
+            currentLane = 1;
+            currentLevel = 1;
+            targetLane = 1;
+            targetLevel = 1;
+            
+            highScore = localStorage.getItem('supermanHighScore') || 0;
+            highScoreEl.innerText = `HI: ${parseInt(highScore).toLocaleString()}`;
+
+            player.position.set(LANES[currentLane], LEVELS[currentLevel], 0);
+            camera.position.set(0, 7, 15);
+            camera.lookAt(player.position);
+            
+            // Clear old objects
+            [...activeObstacles, ...activeCivilians, ...activeScenery, ...activePowerUps].forEach(obj => scene.remove(obj.mesh));
+            activeObstacles.length = 0;
+            activeCivilians.length = 0;
+            activeScenery.length = 0;
+            activePowerUps.length = 0;
+            
+            // Re-add initial scenery
+            for(let i = 0; i < 20; i++) {
+                spawnScenery(true);
+            }
+            
+            updateUI();
+        }
+
+        // --- Game Loop ---
+        function animate() {
+            if (gameState !== 'playing') return;
+
+            requestAnimationFrame(animate);
+            
+            time += 0.01;
+            gameSpeed = 1 + score / 50000;
+
+            // Smooth player movement
+            player.position.x = THREE.MathUtils.lerp(player.position.x, LANES[targetLane], 0.2);
+            player.position.y = THREE.MathUtils.lerp(player.position.y, LEVELS[targetLevel], 0.2);
+            
+            // Camera follow
+            camera.position.x = THREE.MathUtils.lerp(camera.position.x, player.position.x, 0.1);
+            camera.position.y = THREE.MathUtils.lerp(camera.position.y, player.position.y + 5, 0.1);
+            camera.lookAt(player.position.x, player.position.y, player.position.z - 10);
+
+            // Move objects
+            const speed = gameSpeed * 0.5;
+            [...activeObstacles, ...activeCivilians, ...activeScenery, ...activePowerUps].forEach(obj => {
+                obj.mesh.position.z += speed;
+                if(obj.update) obj.update(speed);
+            });
+
+            // Spawning logic
+            if (Math.random() < 0.02 * gameSpeed) spawnObstacle();
+            if (Math.random() < 0.01) spawnCivilian();
+            if (Math.random() < 0.1) spawnScenery();
+            if (Math.random() < 0.005) spawnPowerUp();
+
+            // Cleanup
+            cleanupObjects(activeObstacles);
+            cleanupObjects(activeCivilians);
+            cleanupObjects(activeScenery);
+            cleanupObjects(activePowerUps);
+
+            // Collision detection
+            checkCollisions();
+            
+            // Update score & high score
+            score += Math.floor(gameSpeed * multiplier);
+            if (score > highScore) {
+                highScore = score;
+                localStorage.setItem('supermanHighScore', highScore);
+                highScoreEl.innerText = `HI: ${highScore.toLocaleString()}`;
+            }
+
+            // Increase danger level
+            if (score > (dangerLevel + 1) * 5000) {
+                dangerLevel++;
+                showWarningText(`DANGER LEVEL ${dangerLevel}`);
+            }
+            
+            updateUI();
+
+            renderer.render(scene, camera);
+        }
+
+        // --- Object Spawning ---
+        function spawnObstacle() {
+            const typeChance = Math.random();
+            const kryptoniteChance = 0.1 + dangerLevel * 0.05;
+            const droneChance = 0.4 + dangerLevel * 0.05;
+            let type;
+
+            if (typeChance < kryptoniteChance && score > 5000) {
+                type = OBSTACLE_TYPES.KRYPTONITE;
+            } else if (typeChance < droneChance && score > 2000) {
+                type = OBSTACLE_TYPES.DRONE;
+            } else {
+                type = OBSTACLE_TYPES.DEBRIS;
+            }
+
+            const lane = Math.floor(Math.random() * 3);
+            const level = Math.floor(Math.random() * 3);
+            
+            if (lane === targetLane && level === targetLevel) return;
+
+            let geometry, material;
+            let obstacle = { type, lane, level };
+
+            switch (type) {
+                case OBSTACLE_TYPES.KRYPTONITE:
+                    geometry = new THREE.IcosahedronGeometry(1.5, 0);
+                    material = new THREE.MeshPhongMaterial({ color: 0x00ff00, emissive: 0x00ff00, emissiveIntensity: 0.8 });
+                    break;
+                case OBSTACLE_TYPES.DRONE:
+                    geometry = new THREE.OctahedronGeometry(1);
+                    material = new THREE.MeshPhongMaterial({ color: 0x888888 });
+                    obstacle.update = (speed) => {
+                        obstacle.mesh.position.x += Math.sin(time * 2 + obstacle.mesh.position.z) * 0.1;
+                    };
+                    break;
+                default: // DEBRIS
+                    geometry = new THREE.BoxGeometry(2, 2, 2);
+                    material = new THREE.MeshPhongMaterial({ color: 0xaaaaaa });
+                    break;
+            }
+            
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(LANES[lane], LEVELS[level], -200);
+            mesh.castShadow = true;
+            mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+            
+            obstacle.mesh = mesh;
+            activeObstacles.push(obstacle);
+            scene.add(mesh);
+        }
+
+        function spawnCivilian() {
+            const lane = Math.floor(Math.random() * 3);
+            const level = Math.floor(Math.random() * 3);
+
+            const geometry = new THREE.SphereGeometry(0.5, 8, 8);
+            const material = new THREE.MeshPhongMaterial({ color: 0x2978f0, emissive: 0x87ceeb, emissiveIntensity: 1 });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(LANES[lane], LEVELS[level], -200);
+            
+            const light = new THREE.PointLight(0x87ceeb, 1, 10);
+            mesh.add(light);
+
+            const civilian = { mesh, lane, level };
+            activeCivilians.push(civilian);
+            scene.add(mesh);
+        }
+        
+        function spawnPowerUp() {
+            const lane = Math.floor(Math.random() * 3);
+            const level = Math.floor(Math.random() * 3);
+
+            const geometry = new THREE.TorusGeometry(0.7, 0.2, 8, 16);
+            const material = new THREE.MeshPhongMaterial({ color: 0xf0b429, emissive: 0xffff00, emissiveIntensity: 1 });
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(LANES[lane], LEVELS[level], -200);
+            mesh.rotation.x = Math.PI / 2;
+
+            const powerUp = { mesh, lane, level, type: POWERUP_TYPES.MULTIPLIER };
+            activePowerUps.push(powerUp);
+            scene.add(mesh);
+        }
+
+        function spawnScenery(isInitial = false) {
+            const geometry = new THREE.BoxGeometry(5, Math.random() * 50 + 10, 5);
+            const material = new THREE.MeshPhongMaterial({ color: new THREE.Color(0.1, 0.1, 0.2 + Math.random() * 0.2)});
+            const mesh = new THREE.Mesh(geometry, material);
+            
+            const side = Math.random() > 0.5 ? 1 : -1;
+            const distance = Math.random() * 20 + 10;
+            const zPos = isInitial ? Math.random() * -250 : -200;
+            mesh.position.set(side * distance, mesh.geometry.parameters.height / 2, zPos);
+            mesh.receiveShadow = true;
+            
+            const scenery = { mesh };
+            activeScenery.push(scenery);
+            scene.add(mesh);
+        }
+
+        function cleanupObjects(arr) {
+            for (let i = arr.length - 1; i >= 0; i--) {
+                if (arr[i].mesh.position.z > camera.position.z) {
+                    scene.remove(arr[i].mesh);
+                    arr.splice(i, 1);
+                }
+            }
+        }
+        
+        // --- Collision & Logic ---
+        function checkCollisions() {
+            const playerBox = new THREE.Box3().setFromObject(player);
+
+            if (!player.userData.invincible) {
+                for (let i = activeObstacles.length - 1; i >= 0; i--) {
+                    const obstacle = activeObstacles[i];
+                    const obstacleBox = new THREE.Box3().setFromObject(obstacle.mesh);
+                    if (playerBox.intersectsBox(obstacleBox)) {
+                        gameOver(obstacle);
+                        return;
+                    }
+                }
+            }
+            
+            for (let i = activeCivilians.length - 1; i >= 0; i--) {
+                const civilian = activeCivilians[i];
+                const civilianBox = new THREE.Box3().setFromObject(civilian.mesh);
+                if (playerBox.intersectsBox(civilianBox)) {
+                    rescueCivilian(i);
+                }
+            }
+
+            for (let i = activePowerUps.length - 1; i >= 0; i--) {
+                const powerUp = activePowerUps[i];
+                const powerUpBox = new THREE.Box3().setFromObject(powerUp.mesh);
+                if (playerBox.intersectsBox(powerUpBox)) {
+                    collectPowerUp(i);
+                }
+            }
+        }
+        
+        function rescueCivilian(index) {
+            sounds.rescue();
+            scene.remove(activeCivilians[index].mesh);
+            activeCivilians.splice(index, 1);
+            
+            score += 1000 * multiplier;
+            if (hope < 100) {
+                hope = Math.min(100, hope + 10);
+                if(hope === 100) {
+                    sounds.powerReady();
+                    hopeContainerEl.classList.add('ready');
+                }
+            }
+            
+            comboCounter++;
+            if (comboCounter > 1) {
+                multiplier = 1 + Math.floor(comboCounter / 2);
+                showComboText(`RESCUE COMBO x${comboCounter}`);
+                const notes = ["C5", "D5", "E5", "G5", "A5"];
+                sounds.combo(notes[Math.min(comboCounter - 2, notes.length - 1)]);
+            }
+            
+            clearTimeout(comboTimeout);
+            comboTimeout = setTimeout(() => {
+                comboCounter = 0;
+                multiplier = 1;
+                updateUI();
+            }, 3000);
+
+            updateUI();
+        }
+
+        function collectPowerUp(index) {
+            sounds.powerUp();
+            scene.remove(activePowerUps[index].mesh);
+            activePowerUps.splice(index, 1);
+            
+            multiplier *= 2;
+            showComboText('MULTIPLIER x2!');
+            setTimeout(() => {
+                multiplier /= 2;
+            }, 10000); // 10 second boost
+        }
+        
+        function activateSuperSpeed() {
+            if (hope < 100 || player.userData.invincible) return;
+            
+            sounds.powerUp();
+            hope = 0;
+            hopeContainerEl.classList.remove('ready');
+            player.userData.invincible = true;
+            
+            player.children.forEach(child => {
+                if(child.material) child.material.emissive.setHex(0xffff00);
+            });
+            
+            setTimeout(() => {
+                player.userData.invincible = false;
+                 player.children.forEach(child => {
+                    if(child.material) child.material.emissive.setHex(0x000000);
+                });
+            }, 10000); // 10 seconds of invincibility
+        }
+
+        function gameOver(obstacle) {
+            sounds.crash();
+            gameState = 'gameover';
+            
+            let reasonText = "You were defeated!";
+            if (obstacle) {
+                switch (obstacle.type) {
+                    case OBSTACLE_TYPES.DEBRIS:
+                        reasonText = "Hit by falling debris!";
+                        break;
+                    case OBSTACLE_TYPES.DRONE:
+                        reasonText = "Shot down by a drone!";
+                        break;
+                    case OBSTACLE_TYPES.KRYPTONITE:
+                        reasonText = "Weakened by Kryptonite!";
+                        break;
+                }
+            }
+            deathReasonEl.innerText = reasonText;
+            
+            finalScoreEl.innerText = score.toLocaleString();
+            gameOverScreenEl.style.display = 'flex';
+            hudEl.classList.remove('visible');
+            pauseButton.style.display = 'none';
+            powerReadyMessageEl.style.display = 'none';
+            Tone.Transport.stop();
+        }
+
+        function togglePause() {
+            if (gameState === 'playing') {
+                gameState = 'paused';
+                pauseScreen.style.display = 'flex';
+                pauseButton.innerHTML = '▶';
+                Tone.Transport.pause();
+            } else if (gameState === 'paused') {
+                gameState = 'playing';
+                pauseScreen.style.display = 'none';
+                pauseButton.innerHTML = '❚❚';
+                Tone.Transport.start();
+                animate(); // Resume the game loop
+            }
+        }
+
+        // --- UI Updates ---
+        function updateUI() {
+            scoreEl.innerText = score.toLocaleString();
+            multiplierEl.innerText = `x${multiplier}`;
+            hopeBarEl.style.width = `${hope}%`;
+
+            // Update position grid
+            gridCells.forEach(cell => cell.classList.remove('active-cell'));
+            const gridIndex = (2 - targetLevel) * 3 + targetLane;
+            if(gridCells[gridIndex]) {
+                gridCells[gridIndex].classList.add('active-cell');
+            }
+
+            // Show/hide power ready message
+            if (hope === 100 && !player.userData.invincible) {
+                powerReadyMessageEl.style.display = 'block';
+            } else {
+                powerReadyMessageEl.style.display = 'none';
+            }
+        }
+        
+        function showComboText(text) {
+            const comboEl = document.createElement('div');
+            comboEl.className = 'combo-text';
+            comboEl.innerText = text;
+            messageContainerEl.appendChild(comboEl);
+            setTimeout(() => {
+                messageContainerEl.removeChild(comboEl);
+            }, 1000);
+        }
+
+        function showWarningText(text) {
+            const warningEl = document.createElement('div');
+            warningEl.className = 'warning-text';
+            warningEl.innerText = text;
+            warningContainerEl.appendChild(warningEl);
+            setTimeout(() => {
+                warningContainerEl.removeChild(warningEl);
+            }, 2000);
+        }
+
+        // --- Event Listeners ---
+        function handleKeyDown(e) {
+            if (gameState === 'playing') {
+                switch (e.code) {
+                    case 'ArrowLeft': case 'KeyA':
+                        targetLane = Math.max(0, targetLane - 1); break;
+                    case 'ArrowRight': case 'KeyD':
+                        targetLane = Math.min(2, targetLane + 1); break;
+                    case 'ArrowUp': case 'KeyW':
+                        targetLevel = Math.min(2, targetLevel + 1); break;
+                    case 'ArrowDown': case 'KeyS':
+                        targetLevel = Math.max(0, targetLevel - 1); break;
+                    case 'Space':
+                        activateSuperSpeed(); break;
+                }
+            } else if (gameState === 'gameover' && e.code === 'ArrowUp') {
+                retryButton.click();
+            }
+        }
+        
+        let touchStartX, touchStartY, touchStartTime;
+        function handleTouchStart(e) {
+            if (gameState !== 'playing') return;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+            touchStartTime = new Date().getTime();
+        }
+        
+        function handleTouchEnd(e) {
+             if (gameState !== 'playing') return;
+             const touchEndX = e.changedTouches[0].clientX;
+             const touchEndY = e.changedTouches[0].clientY;
+             const touchEndTime = new Date().getTime();
+             
+             const deltaX = touchEndX - touchStartX;
+             const deltaY = touchEndY - touchStartY;
+             const deltaTime = touchEndTime - touchStartTime;
+
+             if (deltaTime < 250) {
+                 if (Math.abs(deltaX) < 20 && Math.abs(deltaY) < 20) {
+                     const lastTap = player.userData.lastTap || 0;
+                     if (deltaTime < 500 && (touchEndTime - lastTap) < 400) {
+                          activateSuperSpeed();
+                     }
+                     player.userData.lastTap = touchEndTime;
+                     return;
+                 }
+             }
+
+             if (Math.abs(deltaX) > Math.abs(deltaY)) {
+                  if (deltaX > 30) targetLane = Math.min(2, targetLane + 1);
+                  else if (deltaX < -30) targetLane = Math.max(0, targetLane - 1);
+             } else {
+                  if (deltaY > 30) targetLevel = Math.max(0, targetLevel - 1);
+                  else if (deltaY < -30) targetLevel = Math.min(2, targetLevel + 1);
+             }
+        }
+
+        window.addEventListener('keydown', handleKeyDown);
+        window.addEventListener('touchstart', handleTouchStart, { passive: false });
+        window.addEventListener('touchend', handleTouchEnd, { passive: false });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        async function initializeAudio() {
+            if (synth) return;
+            await Tone.start();
+            synth = new Tone.PolySynth(Tone.Synth).toDestination();
+            sounds = {
+                rescue: () => synth.triggerAttackRelease("C5", "8n", Tone.now()),
+                crash: () => synth.triggerAttackRelease(["C2", "E2", "G#2"], "2n", Tone.now()),
+                powerUp: () => synth.triggerAttackRelease("A5", "8n", Tone.now()),
+                combo: (note) => synth.triggerAttackRelease(note, "8n", Tone.now()),
+                powerReady: () => synth.triggerAttackRelease("C6", "16n", Tone.now()),
+                background: new Tone.Loop(time => {
+                    synth.triggerAttackRelease("C2", "1n", time);
+                }, "1n")
+            };
+            Tone.Transport.bpm.value = 120;
+        }
+
+        startButton.addEventListener('click', async () => {
+            await initializeAudio();
+            gameState = 'playing';
+            menuEl.style.display = 'none';
+            hudEl.classList.add('visible');
+            pauseButton.style.display = 'flex';
+            resetGame();
+            animate();
+            Tone.Transport.start();
+            sounds.background.start(0);
+        });
+        
+        retryButton.addEventListener('click', () => {
+            gameState = 'playing';
+            gameOverScreenEl.style.display = 'none';
+            hudEl.classList.add('visible');
+            pauseButton.style.display = 'flex';
+            pauseButton.innerHTML = '❚❚';
+            resetGame();
+            animate();
+            Tone.Transport.start();
+        });
+
+        pauseButton.addEventListener('click', togglePause);
+        resumeButton.addEventListener('click', togglePause);
+
+        // --- Start ---
+        init();
+
+    </script>
+</body>
+</html>
